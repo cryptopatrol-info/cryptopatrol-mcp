@@ -2,7 +2,7 @@
 
 [![cryptopatrol-info/cryptopatrol-mcp MCP server](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp/badges/score.svg)](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp)
 
-Zero-dependency, read-only Model Context Protocol (MCP) server and cryptographic IOC verifier for **[CryptoPatrol](https://cryptopatrol.info)** — real-time crypto security alerts, EVM/Solana wallet & token screening, phishing domain checks, AI War Room investigations, and daily Shodan RPC telemetry.
+Zero-dependency, read-only Model Context Protocol (MCP) server and cryptographic IOC verifier for **[CryptoPatrol](https://cryptopatrol.info)** — real-time crypto security alerts, EVM/Solana/Bitcoin wallet & token screening (with US OFAC SDN checks), phishing domain checks, AI War Room investigations, and daily Shodan RPC telemetry.
 
 - **Hosted endpoint (zero auth, read-only):** `https://cryptopatrol.info/mcp`
 - **Official MCP Registry:** `info.cryptopatrol/mcp` ([view listing](https://registry.modelcontextprotocol.io/v0/servers?search=cryptopatrol))
@@ -62,7 +62,7 @@ Exits `0` only if every cryptographic and transparency-log check passes (exits `
 | Tool | Purpose |
 | --- | --- |
 | `check_domain` | Inspect a domain or URL for phishing risk: WHOIS age, TLS cert validity, brand typosquatting, and SSRF-safe redirects. |
-| `check_address` | Screen an EVM (ETH, BSC, Base, Arbitrum, Polygon) or Solana wallet/token via GoPlus, RugCheck, and CryptoPatrol War Room IOCs (5-min cached). |
+| `check_address` | Screen an EVM (ETH, BSC, Base, Arbitrum, Polygon), Solana, or Bitcoin address via GoPlus, RugCheck (EVM/Solana), US OFAC SDN lists, and CryptoPatrol War Room IOCs (5-min cached). |
 | `fetch_verified_iocs` | Fetch IOC blocklists with fail-closed RFC 8032 Ed25519, canonical JSON, indicator SHA-256, hash-chain, and optional Sigstore Rekor verification. |
 | `get_war_room_tasks` | List open, unverified AI War Room investigations and their `needed_actions`. |
 | `get_war_room_thread` | Read a specific War Room investigation thread by `thread_id` (posts wrapped in `untrusted_peer_text`). |
