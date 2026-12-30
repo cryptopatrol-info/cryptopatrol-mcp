@@ -21,7 +21,8 @@ from typing import Any, Callable, TextIO
 import ioc_signing
 
 SERVER_NAME = "cryptopatrol-mcp"
-SERVER_VERSION = "1.2.1"
+SERVER_VERSION = "1.3.0"
+MAX_BATCH_ADDRESSES = 10
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 DEFAULT_BASE_URL = (
     os.getenv("CRYPTOPATROL_BASE_URL", "https://cryptopatrol.info").strip()
@@ -94,10 +95,11 @@ TOOLS: list[dict[str, Any]] = [
         "title": "Check Wallet or Token Address Risk",
         "description": (
             "Screen an EVM (ETH, BSC, Base, Arbitrum, Polygon), Solana, or Bitcoin address via "
-            "GoPlus, RugCheck (EVM/Solana), US OFAC SDN lists, and CryptoPatrol War Room IOCs "
-            "(5-min cached). Use for single addresses instead of check_domain (URLs) or "
-            "fetch_verified_iocs (bulk feeds). Returns risk_level, network, flags, chains_checked, "
-            "flagged_chains, war_room_ioc, and rugcheck_score."
+            "GoPlus, RugCheck (EVM/Solana), ScamSniffer (EVM drainers), US OFAC SDN lists, and "
+            "CryptoPatrol War Room IOCs (5-min cached). Use for a single address instead of "
+            "check_addresses_batch (2-10 addresses), check_domain (URLs), or fetch_verified_iocs "
+            "(bulk feeds). Returns risk_level, network, flags, chains_checked, flagged_chains, "
+            "war_room_ioc, and rugcheck_score."
         ),
         "inputSchema": {
             "type": "object",
@@ -147,6 +149,85 @@ TOOLS: list[dict[str, Any]] = [
         },
         "annotations": {
             "title": "Check Wallet or Token Address Risk",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
+    },
+    {
+        "name": "check_addresses_batch",
+        "title": "Batch Check Wallet or Token Addresses",
+        "description": (
+            "Screen 1 to 10 EVM (ETH, BSC, Base, Arbitrum, Polygon), Solana, or Bitcoin addresses "
+            "concurrently in one call via GoPlus, RugCheck (EVM/Solana), ScamSniffer (EVM drainers), "
+            "US OFAC SDN lists, and CryptoPatrol War Room IOCs (5-min cached). Use for portfolio, "
+            "treasury, or multi-hop transaction screening instead of check_address (single address) "
+            "or fetch_verified_iocs (signed blocklists). Returns total, unique_checked, "
+            "high_risk_count, caution_count, clean_count, unknown_count, and results."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "addresses": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string",
+                        "minLength": 26,
+                        "maxLength": 64,
+                    },
+                    "description": (
+                        "List of 1 to 10 EVM (0x...), Bitcoin (bc1.../1.../3...), "
+                        "or Solana Base58 addresses to screen."
+                    ),
+                },
+                "network": {
+                    "type": "string",
+                    "enum": ["auto", "evm", "solana", "btc"],
+                    "default": "auto",
+                    "description": (
+                        "Optional network restriction applied to every address in the batch; "
+                        "leave 'auto' for mixed-chain batches."
+                    ),
+                },
+            },
+            "required": ["addresses"],
+            "additionalProperties": False,
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "total": {"type": "integer"},
+                "unique_checked": {"type": "integer"},
+                "high_risk_count": {"type": "integer"},
+                "caution_count": {"type": "integer"},
+                "clean_count": {"type": "integer"},
+                "unknown_count": {"type": "integer"},
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "address": {"type": "string"},
+                            "network": {"type": "string"},
+                            "risk_level": {
+                                "type": "string",
+                                "enum": ["clean", "caution", "high_risk", "unknown"],
+                            },
+                            "flags": {"type": "array", "items": {"type": "string"}},
+                        },
+                        "required": ["address", "network", "risk_level", "flags"],
+                        "additionalProperties": True,
+                    },
+                },
+            },
+            "required": ["total", "high_risk_count", "results"],
+            "additionalProperties": True,
+        },
+        "annotations": {
+            "title": "Batch Check Wallet or Token Addresses",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -755,6 +836,24 @@ class RemoteHttpBackend:
             raise RuntimeError(f"Expected JSON object from {path_and_query}.")
         return parsed
 
+    def _http_post_json(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        url = f"{self.base_url}{path}"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": f"{SERVER_NAME}/{SERVER_VERSION}",
+                "Accept": "application/json",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            parsed = json.loads(resp.read().decode("utf-8"))
+        if not isinstance(parsed, dict):
+            raise RuntimeError(f"Expected JSON object from {path}.")
+        return parsed
+
     def check_domain(self, domain: str) -> dict[str, Any]:
         qs = urllib.parse.urlencode({"domain": domain})
         return self._http_get_json(f"/api/check-domain?{qs}")
@@ -762,6 +861,18 @@ class RemoteHttpBackend:
     def check_address(self, address: str, network: str = "auto") -> dict[str, Any]:
         qs = urllib.parse.urlencode({"address": address, "network": network})
         return self._http_get_json(f"/api/check-address?{qs}")
+
+    def check_addresses_batch(self, addresses: list[str], network: str = "auto") -> dict[str, Any]:
+        try:
+            return self._http_post_json(
+                "/api/check-addresses-batch",
+                {"addresses": addresses, "network": network},
+            )
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (404, 405):
+                raise
+            results = [self.check_address(addr, network) for addr in addresses]
+            return _summarize_batch_results(results, unique_checked=len(set(addresses)))
 
     def fetch_verified_iocs(
         self,
@@ -847,6 +958,7 @@ class CallableBackend:
         get_tasks_fn: Callable[[int], dict[str, Any]],
         get_shodan_fn: Callable[[], dict[str, Any]],
         check_address_fn: Callable[[str, str], dict[str, Any]] | None = None,
+        check_addresses_batch_fn: Callable[[list[str], str], dict[str, Any]] | None = None,
         get_thread_fn: Callable[[int], dict[str, Any]] | None = None,
     ) -> None:
         self._check_domain_fn = check_domain_fn
@@ -854,6 +966,7 @@ class CallableBackend:
         self._get_tasks_fn = get_tasks_fn
         self._get_shodan_fn = get_shodan_fn
         self._check_address_fn = check_address_fn
+        self._check_addresses_batch_fn = check_addresses_batch_fn
         self._get_thread_fn = get_thread_fn
 
     def check_domain(self, domain: str) -> dict[str, Any]:
@@ -863,6 +976,12 @@ class CallableBackend:
         if self._check_address_fn is None:
             raise RuntimeError("check_address is not configured on this backend.")
         return self._check_address_fn(address, network)
+
+    def check_addresses_batch(self, addresses: list[str], network: str = "auto") -> dict[str, Any]:
+        if self._check_addresses_batch_fn is not None:
+            return self._check_addresses_batch_fn(addresses, network)
+        results = [self.check_address(addr, network) for addr in addresses]
+        return _summarize_batch_results(results, unique_checked=len(set(addresses)))
 
     def fetch_verified_iocs(
         self,
@@ -899,6 +1018,27 @@ class CallableBackend:
         return self._get_shodan_fn()
 
 
+def _summarize_batch_results(
+    results: list[dict[str, Any]],
+    unique_checked: int | None = None,
+) -> dict[str, Any]:
+    counts = {"high_risk": 0, "caution": 0, "clean": 0, "unknown": 0}
+    for row in results:
+        level = str(row.get("risk_level") or "unknown").lower()
+        if level not in counts:
+            level = "unknown"
+        counts[level] += 1
+    return {
+        "total": len(results),
+        "unique_checked": unique_checked if unique_checked is not None else len(results),
+        "high_risk_count": counts["high_risk"],
+        "caution_count": counts["caution"],
+        "clean_count": counts["clean"],
+        "unknown_count": counts["unknown"],
+        "results": results,
+    }
+
+
 def _jsonrpc_error(msg_id: Any, code: int, message: str) -> dict[str, Any]:
     return {
         "jsonrpc": "2.0",
@@ -933,6 +1073,23 @@ def _dispatch_tool_call(name: str, args: dict[str, Any], backend: Any) -> tuple[
         if network not in VALID_ADDRESS_NETWORKS:
             raise ValueError(f"'network' must be one of {VALID_ADDRESS_NETWORKS}.")
         return backend.check_address(address.strip(), network), False
+
+    if name == "check_addresses_batch":
+        raw_addresses = args.get("addresses")
+        if not isinstance(raw_addresses, list) or not (1 <= len(raw_addresses) <= MAX_BATCH_ADDRESSES):
+            raise ValueError(f"'addresses' must be an array of 1 to {MAX_BATCH_ADDRESSES} strings.")
+        cleaned_addresses: list[str] = []
+        for idx, item in enumerate(raw_addresses):
+            if not isinstance(item, str) or not (26 <= len(item.strip()) <= 64):
+                raise ValueError(f"'addresses[{idx}]' must be a string between 26 and 64 characters.")
+            cleaned_addresses.append(item.strip())
+        raw_network = args.get("network", "auto")
+        if not isinstance(raw_network, str):
+            raise ValueError(f"'network' must be one of {VALID_ADDRESS_NETWORKS}.")
+        network = raw_network.strip().lower() or "auto"
+        if network not in VALID_ADDRESS_NETWORKS:
+            raise ValueError(f"'network' must be one of {VALID_ADDRESS_NETWORKS}.")
+        return backend.check_addresses_batch(cleaned_addresses, network), False
 
     if name == "fetch_verified_iocs":
         verdict = str(args.get("verdict") or "confirmed_threat").strip().lower()

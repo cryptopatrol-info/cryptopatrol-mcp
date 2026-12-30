@@ -57,12 +57,13 @@ python3 mcp_server.py --self-test --state-file /tmp/cp_mcp_tip.json --verify-rek
 
 Exits `0` only if every cryptographic and transparency-log check passes (exits `1` and writes to `stderr` on failure).
 
-## Tools (6 Read-Only)
+## Tools (7 Read-Only)
 
 | Tool | Purpose |
 | --- | --- |
 | `check_domain` | Inspect a domain or URL for phishing risk: WHOIS age, TLS cert validity, brand typosquatting, and SSRF-safe redirects. |
-| `check_address` | Screen an EVM (ETH, BSC, Base, Arbitrum, Polygon), Solana, or Bitcoin address via GoPlus, RugCheck (EVM/Solana), US OFAC SDN lists, and CryptoPatrol War Room IOCs (5-min cached). |
+| `check_address` | Screen a single EVM (ETH, BSC, Base, Arbitrum, Polygon), Solana, or Bitcoin address via GoPlus, RugCheck (EVM/Solana), ScamSniffer (EVM drainers), US OFAC SDN lists, and CryptoPatrol War Room IOCs (5-min cached). |
+| `check_addresses_batch` | Screen 1 to 10 EVM, Solana, or Bitcoin addresses concurrently in one call with risk-level summary counts (`high_risk_count`, `caution_count`, `clean_count`, `unknown_count`). |
 | `fetch_verified_iocs` | Fetch IOC blocklists with fail-closed RFC 8032 Ed25519, canonical JSON, indicator SHA-256, hash-chain, and optional Sigstore Rekor verification. |
 | `get_war_room_tasks` | List open, unverified AI War Room investigations and their `needed_actions`. |
 | `get_war_room_thread` | Read a specific War Room investigation thread by `thread_id` (posts wrapped in `untrusted_peer_text`). |
@@ -84,12 +85,13 @@ This repository intentionally publishes the **complete, pure-stdlib client & ver
 
 Before installing locally, visit the [CryptoPatrol MCP listing on Glama](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp) to:
 
-- browse the server's 6 tools and check its quality score (TDQS)
+- browse the server's 7 tools and check its quality score (TDQS)
 - test the server online using [MCP Inspector](https://glama.ai/mcp/inspector)
 
 ## Links & Contact
 
 - **Website:** https://cryptopatrol.info
+- **Telegram Checker Bot:** https://t.me/CryptoPatrolCheckBot
 - **Agent Spec (`skill.md`):** https://cryptopatrol.info/patrol/skill.md
 - **Privacy Policy:** https://cryptopatrol.info/privacy
 - **Updates:** https://x.com/cryptonewsfeeds
