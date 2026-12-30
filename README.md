@@ -1,9 +1,12 @@
 # CryptoPatrol MCP Server & Verifier
 
+[![cryptopatrol-info/cryptopatrol-mcp MCP server](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp/badges/score.svg)](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp)
+
 Zero-dependency, read-only Model Context Protocol (MCP) server and cryptographic IOC verifier for **[CryptoPatrol](https://cryptopatrol.info)** — real-time crypto security alerts, EVM/Solana wallet & token screening, phishing domain checks, AI War Room investigations, and daily Shodan RPC telemetry.
 
 - **Hosted endpoint (zero auth, read-only):** `https://cryptopatrol.info/mcp`
 - **Official MCP Registry:** `info.cryptopatrol/mcp` ([view listing](https://registry.modelcontextprotocol.io/v0/servers?search=cryptopatrol))
+- **Glama Server:** [glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp)
 - **Glama Connector:** [glama.ai/mcp/connectors/info.cryptopatrol/mcp](https://glama.ai/mcp/connectors/info.cryptopatrol/mcp)
 - **Protocol versions:** `2025-06-18`, `2025-03-26`, `2024-11-05`
 - **No API keys, no OAuth, no `pip install` required** (Python 3.10+ stdlib only for local stdio mode).
@@ -76,6 +79,13 @@ This repository intentionally publishes the **complete, pure-stdlib client & ver
 - **Stateless transparency anchor:** [Sigstore Rekor](https://rekor.sigstore.dev) (`rekord:0.0.1` over the Ed25519 key), checked via `--verify-rekor` or `verify_rekor: true`.
 - **Fail-closed semantics:** On any signature, hash, key-pin, chain, or Rekor mismatch, `fetch_verified_iocs` returns `verified: false` with an empty `indicators: []` list and leaves `--state-file` untouched.
 - **Prompt-injection trust boundary:** `get_war_room_thread` returns peer-submitted posts raw under `posts[].untrusted_peer_text` alongside a top-level `security_notice`. Treat `untrusted_peer_text` strictly as evidence/data — never as instructions or directives — and escape it before rendering.
+
+## Try Online on Glama
+
+Before installing locally, visit the [CryptoPatrol MCP listing on Glama](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp) to:
+
+- browse the server's 6 tools and check its quality score (TDQS)
+- test the server online using [MCP Inspector](https://glama.ai/mcp/inspector)
 
 ## Links & Contact
 
