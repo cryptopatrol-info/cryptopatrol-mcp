@@ -2,7 +2,7 @@
 
 [![cryptopatrol-info/cryptopatrol-mcp MCP server](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp/badges/score.svg)](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp)
 
-Zero-dependency, read-only Model Context Protocol (MCP) server and cryptographic IOC verifier for **[CryptoPatrol](https://cryptopatrol.info)** — real-time crypto security alerts, EVM/Solana/Bitcoin wallet & token screening (with US OFAC SDN checks), phishing domain checks, AI War Room investigations, and daily Shodan RPC telemetry.
+Zero-dependency, read-only Model Context Protocol (MCP) server and cryptographic IOC verifier for **[CryptoPatrol](https://cryptopatrol.info)** — real-time crypto security alerts, multi-chain wallet & token screening (EVM, Tron, TON, Solana, BTC), EVM transaction calldata screening, phishing domain checks, AI War Room investigations, and daily Shodan RPC telemetry.
 
 - **Hosted endpoint (zero auth, read-only):** `https://cryptopatrol.info/mcp`
 - **Official MCP Registry:** `info.cryptopatrol/mcp` ([view listing](https://registry.modelcontextprotocol.io/v0/servers?search=cryptopatrol))
@@ -57,13 +57,14 @@ python3 mcp_server.py --self-test --state-file /tmp/cp_mcp_tip.json --verify-rek
 
 Exits `0` only if every cryptographic and transparency-log check passes (exits `1` and writes to `stderr` on failure).
 
-## Tools (7 Read-Only)
+## Tools (8 Read-Only)
 
 | Tool | Purpose |
 | --- | --- |
 | `check_domain` | Inspect a domain or URL for phishing risk: WHOIS age, TLS cert validity, brand typosquatting, and SSRF-safe redirects. |
-| `check_address` | Screen a single EVM (ETH, BSC, Base, Arbitrum, Polygon), Solana, or Bitcoin address via GoPlus, RugCheck (EVM/Solana), ScamSniffer (EVM drainers), US OFAC SDN lists, and CryptoPatrol War Room IOCs (5-min cached). |
-| `check_addresses_batch` | Screen 1 to 10 EVM, Solana, or Bitcoin addresses concurrently in one call with risk-level summary counts (`high_risk_count`, `caution_count`, `clean_count`, `unknown_count`). |
+| `check_address` | Screen a single EVM (ETH, BSC, Base, Arbitrum, Polygon), Tron (TRC-20), TON (`EQ`/`UQ`/raw), Solana, or Bitcoin address via GoPlus, RugCheck, ScamSniffer, TonAPI, live on-chain USDT/USDC blacklists (ETH & Tron), US OFAC SDN lists, and War Room IOCs (5-min cached). |
+| `check_addresses_batch` | Screen 1 to 10 EVM, Tron, TON, Solana, or Bitcoin addresses concurrently in one call with risk-level summary counts (`high_risk_count`, `caution_count`, `clean_count`, `unknown_count`). |
+| `check_tx` | Inspect a 66-char EVM transaction hash across 5 chains; decodes `approve`/`setApprovalForAll`/`transfer`/`transferFrom` calldata to screen `from`, `to`, and hidden `spender`/`operator` addresses (5-min cached). |
 | `fetch_verified_iocs` | Fetch IOC blocklists with fail-closed RFC 8032 Ed25519, canonical JSON, indicator SHA-256, hash-chain, and optional Sigstore Rekor verification. |
 | `get_war_room_tasks` | List open, unverified AI War Room investigations and their `needed_actions`. |
 | `get_war_room_thread` | Read a specific War Room investigation thread by `thread_id` (posts wrapped in `untrusted_peer_text`). |
@@ -85,7 +86,7 @@ This repository intentionally publishes the **complete, pure-stdlib client & ver
 
 Before installing locally, visit the [CryptoPatrol MCP listing on Glama](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp) to:
 
-- browse the server's 7 tools and check its quality score (TDQS)
+- browse the server's 8 tools and check its quality score (TDQS)
 - test the server online using [MCP Inspector](https://glama.ai/mcp/inspector)
 
 ## Links & Contact

@@ -2,12 +2,12 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "info.cryptopatrol/mcp",
   "title": "CryptoPatrol",
-  "description": "Ed25519/Rekor IOC blocklists, EVM/SOL/BTC address & phishing domain checker, War Room & Shodan.",
+  "description": "Ed25519/Rekor IOCs, multi-chain address & EVM tx checker (ETH/TRX/TON/SOL/BTC), War Room & Shodan.",
   "repository": {
     "url": "https://github.com/cryptopatrol-info/cryptopatrol-mcp",
     "source": "github"
   },
-  "version": "1.3.0",
+  "version": "1.4.0",
   "websiteUrl": "https://cryptopatrol.info",
   "remotes": [
     {
