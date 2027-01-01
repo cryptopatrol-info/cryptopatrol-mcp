@@ -2,7 +2,7 @@
 
 [![cryptopatrol-info/cryptopatrol-mcp MCP server](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp/badges/score.svg)](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp)
 
-Zero-dependency, read-only Model Context Protocol (MCP) server and cryptographic IOC verifier for **[CryptoPatrol](https://cryptopatrol.info)** — real-time crypto security alerts, multi-chain wallet & token screening (EVM, Tron, TON, Solana, BTC), EVM transaction calldata screening, phishing domain checks, AI War Room investigations, and daily Shodan RPC telemetry.
+Zero-dependency, read-only Model Context Protocol (MCP) server and cryptographic IOC verifier for **[CryptoPatrol](https://cryptopatrol.info)** — real-time crypto security alerts, multi-chain wallet & token screening (EVM, Tron, TON, Solana, BTC), EVM transaction calldata screening, phishing domain checks, AI War Room investigations, live USDT/USDC on-chain freeze pulse, and daily Shodan RPC telemetry.
 
 - **Hosted endpoint (zero auth, read-only):** `https://cryptopatrol.info/mcp`
 - **Official MCP Registry:** `info.cryptopatrol/mcp` ([view listing](https://registry.modelcontextprotocol.io/v0/servers?search=cryptopatrol))
@@ -57,7 +57,7 @@ python3 mcp_server.py --self-test --state-file /tmp/cp_mcp_tip.json --verify-rek
 
 Exits `0` only if every cryptographic and transparency-log check passes (exits `1` and writes to `stderr` on failure).
 
-## Tools (8 Read-Only)
+## Tools (9 Read-Only)
 
 | Tool | Purpose |
 | --- | --- |
@@ -69,6 +69,7 @@ Exits `0` only if every cryptographic and transparency-log check passes (exits `
 | `get_war_room_tasks` | List open, unverified AI War Room investigations and their `needed_actions`. |
 | `get_war_room_thread` | Read a specific War Room investigation thread by `thread_id` (posts wrapped in `untrusted_peer_text`). |
 | `get_shodan_pulse` | Fetch daily Shodan snapshots of exposed ETH/BTC RPC ports, P2P nodes, fake MetaMask pages, top hosters, and 7-day deltas. |
+| `get_freeze_pulse` | Fetch live on-chain USDT/USDC blacklist freeze stats across Tron (TRC-20 USDT) and Ethereum (ERC-20 USDT/USDC): totals, per-chain breakdown, daily series, and 5 latest events. |
 
 ## Cryptographic Verification & Security Model
 
@@ -86,12 +87,13 @@ This repository intentionally publishes the **complete, pure-stdlib client & ver
 
 Before installing locally, visit the [CryptoPatrol MCP listing on Glama](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp) to:
 
-- browse the server's 8 tools and check its quality score (TDQS)
+- browse the server's 9 tools and check its quality score (TDQS)
 - test the server online using [MCP Inspector](https://glama.ai/mcp/inspector)
 
 ## Links & Contact
 
 - **Website:** https://cryptopatrol.info
+- **Freeze Tracker:** https://cryptopatrol.info/freezes
 - **Telegram Checker Bot:** https://t.me/CryptoPatrolCheckBot
 - **Agent Spec (`skill.md`):** https://cryptopatrol.info/patrol/skill.md
 - **Privacy Policy:** https://cryptopatrol.info/privacy
