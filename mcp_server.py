@@ -21,8 +21,24 @@ from typing import Any, Callable, TextIO
 import ioc_signing
 
 SERVER_NAME = "cryptopatrol-mcp"
-SERVER_VERSION = "1.5.0"
+SERVER_VERSION = "1.5.2"
 MAX_BATCH_ADDRESSES = 10
+_B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+_B58_INDEX = {ch: idx for idx, ch in enumerate(_B58_ALPHABET)}
+
+
+def _b58decode_len(value: str) -> int | None:
+    if not value:
+        return None
+    num = 0
+    for ch in value:
+        idx = _B58_INDEX.get(ch)
+        if idx is None:
+            return None
+        num = num * 58 + idx
+    leading_ones = len(value) - len(value.lstrip("1"))
+    raw_len = (num.bit_length() + 7) // 8 if num else 0
+    return leading_ones + raw_len
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 DEFAULT_BASE_URL = (
     os.getenv("CRYPTOPATROL_BASE_URL", "https://cryptopatrol.info").strip()
@@ -244,25 +260,27 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "check_tx",
-        "title": "Check EVM Transaction Hash Risk",
+        "title": "Check EVM, TON, Tron, or Solana Tx Risk",
         "description": (
-            "Inspect a 66-char EVM transaction hash (0x...) across ETH, BSC, Base, Arbitrum, and "
-            "Polygon via public RPC; decodes ERC-20 approve/transfer/transferFrom and NFT "
-            "setApprovalForAll calldata to screen from, to, and hidden spender/operator addresses "
-            "against GoPlus, ScamSniffer, on-chain USDT/USDC blacklists, US OFAC SDN, and War Room "
-            "IOCs (5-min cached). Use for transaction hashes instead of check_address (wallet/token "
-            "addresses) or check_domain (URLs). Returns found, chain, method_hint, value_native, "
-            "risk_level, flags, participants, and explorer_url."
+            "Inspect an EVM tx hash (0x+64-hex across 5 chains), Tron TRC-20 tx hash (64-hex), "
+            "TON tx hash (64-hex or 44-char base64), or Solana tx signature (86-88 char Base58). "
+            "Decodes ERC-20/TRC-20 approve/transfer/transferFrom, NFT setApprovalForAll, Solana "
+            "SPL approve/setAuthority/transfer, and TON events to screen participants against "
+            "GoPlus, RugCheck, ScamSniffer, TonAPI, on-chain USDT/USDC blacklists, US OFAC SDN, "
+            "and War Room IOCs (5-min cached)."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "tx_hash": {
                     "type": "string",
-                    "minLength": 66,
-                    "maxLength": 66,
-                    "pattern": "^0x[a-fA-F0-9]{64}$",
-                    "description": "66-character EVM transaction hash starting with '0x'.",
+                    "minLength": 44,
+                    "maxLength": 90,
+                    "pattern": "^(0x[a-fA-F0-9]{64}|[a-fA-F0-9]{64}|[A-Za-z0-9+/_-]{43}=|[1-9A-HJ-NP-Za-km-z]{86,88})$",
+                    "description": (
+                        "EVM 0x+64-hex tx hash, Tron/TON 64-hex tx hash, TON 44-char base64 tx "
+                        "hash, or 86-88 char Base58 Solana transaction signature."
+                    ),
                 },
             },
             "required": ["tx_hash"],
@@ -1248,15 +1266,33 @@ def _dispatch_tool_call(name: str, args: dict[str, Any], backend: Any) -> tuple[
     if name == "check_tx":
         tx_hash = args.get("tx_hash")
         if not isinstance(tx_hash, str):
-            raise ValueError("'tx_hash' must be a 66-character 0x hex string.")
+            raise ValueError(
+                "'tx_hash' must be an EVM 0x+64-hex hash, TON/Tron 64-hex hash, TON 44-char base64 hash, or Solana Base58 sig."
+            )
         tx_clean = tx_hash.strip()
-        if (
-            len(tx_clean) != 66
-            or not tx_clean.lower().startswith("0x")
-            or any(ch not in "0123456789abcdefABCDEF" for ch in tx_clean[2:])
-        ):
-            raise ValueError("'tx_hash' must be a 66-character EVM transaction hash starting with '0x'.")
-        return backend.check_tx(tx_clean.lower()), False
+        is_evm = (
+            len(tx_clean) == 66
+            and tx_clean.lower().startswith("0x")
+            and all(ch in "0123456789abcdefABCDEF" for ch in tx_clean[2:])
+        )
+        is_hex64 = len(tx_clean) == 64 and all(
+            ch in "0123456789abcdefABCDEF" for ch in tx_clean
+        )
+        if is_evm or is_hex64:
+            return backend.check_tx(tx_clean.lower()), False
+        if len(tx_clean) == 44 and tx_clean.endswith("="):
+            norm_b64 = tx_clean.replace("+", "-").replace("/", "_")
+            try:
+                raw_tx = base64.urlsafe_b64decode(norm_b64)
+            except Exception:
+                raw_tx = b""
+            if len(raw_tx) == 32:
+                return backend.check_tx(raw_tx.hex()), False
+        if 86 <= len(tx_clean) <= 88 and _b58decode_len(tx_clean) == 64:
+            return backend.check_tx(tx_clean), False
+        raise ValueError(
+            "'tx_hash' must be an EVM 0x+64-hex hash, TON/Tron 64-hex hash, TON 44-char base64 hash, or Solana Base58 sig."
+        )
 
     if name == "fetch_verified_iocs":
         verdict = str(args.get("verdict") or "confirmed_threat").strip().lower()
