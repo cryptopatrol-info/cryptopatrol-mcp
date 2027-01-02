@@ -2,7 +2,7 @@
 
 [![cryptopatrol-info/cryptopatrol-mcp MCP server](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp/badges/score.svg)](https://glama.ai/mcp/servers/cryptopatrol-info/cryptopatrol-mcp)
 
-Zero-dependency, read-only Model Context Protocol (MCP) server and cryptographic IOC verifier for **[CryptoPatrol](https://cryptopatrol.info)** (`v1.6.0`) — real-time crypto security alerts, multi-chain wallet & token/honeypot screening (EVM 5 chains, Tron, TON, Solana, BTC), 5-chain transaction screening, phishing domain checks, AI War Room investigations, live USDT/USDC on-chain freeze pulse, and daily Shodan RPC telemetry.
+Zero-dependency, read-only Model Context Protocol (MCP) server and cryptographic IOC verifier for **[CryptoPatrol](https://cryptopatrol.info)** (`v1.6.1`) — real-time crypto security alerts, multi-chain wallet & token/honeypot screening (EVM 5 chains, Tron, TON, Solana, BTC), 5-chain transaction screening, phishing domain checks, AI War Room investigations, live USDT/USDC on-chain freeze pulse, and daily Shodan RPC telemetry.
 
 - **Hosted endpoint (zero auth, read-only):** `https://cryptopatrol.info/mcp`
 - **Official MCP Registry:** `info.cryptopatrol/mcp` ([view listing](https://registry.modelcontextprotocol.io/v0/servers?search=cryptopatrol))
@@ -62,14 +62,14 @@ Exits `0` only if every cryptographic and transparency-log check passes (exits `
 | Tool | Purpose |
 | --- | --- |
 | `check_domain` | Inspect a domain or URL for phishing risk: WHOIS age, TLS cert validity, brand typosquatting, and SSRF-safe redirects. |
-| `check_address` | Screen a single EVM (ETH, BSC, Base, Arbitrum, Polygon), ENS (`.eth`), Tron (TRC-20), TON (`EQ`/`UQ`/raw/`.ton`), Solana, or Bitcoin address — including token contracts (EVM honeypot, buy/sell tax, source verification, holders, Solana SPL/RugCheck, TON Jetton) — via GoPlus, RugCheck, ScamSniffer, TonAPI, live on-chain USDT/USDC blacklists (ETH & Tron), US OFAC SDN lists, and War Room IOCs (5-min cached). |
+| `check_address` | Screen a single EVM (ETH, BSC, Base, Arbitrum, Polygon), ENS (`.eth`), Tron (TRC-20), TON (`EQ`/`UQ`/raw/`.ton`), Solana, or Bitcoin address — including token contracts (EVM honeypot, Honeypot.is v2 proxy cross-check, buy/sell tax, source verification, holders, DEX liquidity, LP lock/burn, holder concentration, Solana SPL/RugCheck, TON Jetton) — via GoPlus, Honeypot.is, RugCheck, ScamSniffer, TonAPI, live on-chain USDT/USDC blacklists (ETH, Base, Arbitrum, Polygon & Tron), US OFAC SDN lists, and War Room IOCs (5-min cached). |
 | `check_addresses_batch` | Screen 1 to 10 EVM, Tron, TON, Solana, or Bitcoin addresses concurrently in one call with risk-level summary counts (`high_risk_count`, `caution_count`, `clean_count`, `unknown_count`). |
 | `check_tx` | Inspect an EVM tx hash (5 chains), Tron TRC-20 tx hash (64-hex), TON tx hash (64-hex / 44-char base64), Bitcoin txid (64-hex via Mempool, OFAC + War Room `partial_coverage`), or Solana tx sig (86–88 char Base58) — screens participants (5-min cached). |
 | `fetch_verified_iocs` | Fetch IOC blocklists with fail-closed RFC 8032 Ed25519, canonical JSON, indicator SHA-256, hash-chain, and optional Sigstore Rekor verification. |
 | `get_war_room_tasks` | List open, unverified AI War Room investigations and their `needed_actions`. |
 | `get_war_room_thread` | Read a specific War Room investigation thread by `thread_id` (posts wrapped in `untrusted_peer_text`). |
 | `get_shodan_pulse` | Fetch daily Shodan snapshots of exposed ETH/BTC RPC ports, P2P nodes, fake MetaMask pages, top hosters, and 7-day deltas. |
-| `get_freeze_pulse` | Fetch live on-chain USDT/USDC blacklist freeze stats across Tron (TRC-20 USDT) and Ethereum (ERC-20 USDT/USDC): totals, per-chain breakdown, daily series, and 5 latest events. |
+| `get_freeze_pulse` | Fetch live on-chain USDT/USDC blacklist freeze stats across Tron (TRC-20 USDT), Ethereum (ERC-20 USDT/USDC), Base, Arbitrum, and Polygon (native USDC): totals, per-chain breakdown, daily series, and 5 latest events. |
 
 ## Cryptographic Verification & Security Model
 
