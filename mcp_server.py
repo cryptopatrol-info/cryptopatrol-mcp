@@ -21,7 +21,7 @@ from typing import Any, Callable, TextIO
 import ioc_signing
 
 SERVER_NAME = "cryptopatrol-mcp"
-SERVER_VERSION = "1.5.2"
+SERVER_VERSION = "1.6.0"
 MAX_BATCH_ADDRESSES = 10
 _B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 _B58_INDEX = {ch: idx for idx, ch in enumerate(_B58_ALPHABET)}
@@ -112,21 +112,24 @@ TOOLS: list[dict[str, Any]] = [
         "title": "Check Wallet or Token Address Risk",
         "description": (
             "Screen an EVM (ETH, BSC, Base, Arbitrum, Polygon), Tron (TRC-20), TON (EQ/UQ/raw), "
-            "Solana, or Bitcoin address via GoPlus, RugCheck, ScamSniffer, TonAPI, live USDT/USDC "
-            "blacklists (ETH/Tron), US OFAC SDN lists, and War Room IOCs (5-min cached). Use for a "
-            "single address instead of check_addresses_batch (2-10 addresses), check_domain (URLs), "
-            "or fetch_verified_iocs (bulk feeds)."
+            "Solana, or Bitcoin address — including ENS (.eth), TON DNS (.ton), and token contracts "
+            "(EVM honeypot, buy/sell tax, source verification, holders, Solana SPL/RugCheck, TON Jetton) — "
+            "via GoPlus, RugCheck, ScamSniffer, TonAPI, live USDT/USDC blacklists (ETH/Tron), US OFAC "
+            "SDN lists, and War Room IOCs (5-min cached). Use for a single address instead of "
+            "check_addresses_batch (2-10 addresses), check_domain (URLs), or fetch_verified_iocs "
+            "(bulk feeds)."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "address": {
                     "type": "string",
-                    "minLength": 26,
+                    "minLength": 5,
                     "maxLength": 68,
                     "description": (
-                        "EVM (0x..., 42 chars), Tron (T..., 34 chars), TON (EQ.../UQ.../0:...), "
-                        "Bitcoin (bc1.../1.../3...), or 32-byte Solana Base58 address."
+                        "EVM (0x..., 42 chars), ENS (.eth), Tron (T..., 34 chars), TON "
+                        "(EQ.../UQ.../0:.../.ton), Bitcoin (bc1.../1.../3...), or 32-byte Solana "
+                        "Base58 address."
                     ),
                 },
                 "network": {
@@ -162,6 +165,10 @@ TOOLS: list[dict[str, Any]] = [
                 "flags": {"type": "array", "items": {"type": "string"}},
                 "chains_checked": {"type": "array", "items": {"type": "string"}},
                 "flagged_chains": {"type": "array", "items": {"type": "string"}},
+                "is_token": {"type": "boolean"},
+                "token_label": {"type": "string"},
+                "trusted_token": {"type": "boolean"},
+                "token_security": {"type": ["object", "null"]},
                 "data_source": {"type": "string"},
                 "war_room_ioc": {"type": "object"},
                 "error": {"type": ["string", "null"]},
@@ -260,14 +267,15 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "check_tx",
-        "title": "Check EVM, TON, Tron, or Solana Tx Risk",
+        "title": "Check EVM, TON, Tron, BTC, or Solana Tx Risk",
         "description": (
             "Inspect an EVM tx hash (0x+64-hex across 5 chains), Tron TRC-20 tx hash (64-hex), "
-            "TON tx hash (64-hex or 44-char base64), or Solana tx signature (86-88 char Base58). "
+            "TON tx hash (64-hex or 44-char base64), Bitcoin txid (64-hex via Mempool with OFAC SDN "
+            "+ War Room IOCs, honest partial_coverage), or Solana tx signature (86-88 char Base58). "
             "Decodes ERC-20/TRC-20 approve/transfer/transferFrom, NFT setApprovalForAll, Solana "
-            "SPL approve/setAuthority/transfer, and TON events to screen participants against "
-            "GoPlus, RugCheck, ScamSniffer, TonAPI, on-chain USDT/USDC blacklists, US OFAC SDN, "
-            "and War Room IOCs (5-min cached)."
+            "SPL approve/setAuthority/transfer, TON events, and BTC inputs/outputs to screen "
+            "participants against GoPlus, RugCheck, ScamSniffer, TonAPI, on-chain USDT/USDC "
+            "blacklists, US OFAC SDN, and War Room IOCs (5-min cached)."
         ),
         "inputSchema": {
             "type": "object",
@@ -278,7 +286,7 @@ TOOLS: list[dict[str, Any]] = [
                     "maxLength": 90,
                     "pattern": "^(0x[a-fA-F0-9]{64}|[a-fA-F0-9]{64}|[A-Za-z0-9+/_-]{43}=|[1-9A-HJ-NP-Za-km-z]{86,88})$",
                     "description": (
-                        "EVM 0x+64-hex tx hash, Tron/TON 64-hex tx hash, TON 44-char base64 tx "
+                        "EVM 0x+64-hex tx hash, Tron/TON/BTC 64-hex tx hash, TON 44-char base64 tx "
                         "hash, or 86-88 char Base58 Solana transaction signature."
                     ),
                 },
@@ -1236,15 +1244,19 @@ def _dispatch_tool_call(name: str, args: dict[str, Any], backend: Any) -> tuple[
 
     if name == "check_address":
         address = args.get("address")
-        if not isinstance(address, str) or not (26 <= len(address.strip()) <= 68):
-            raise ValueError("'address' must be a string between 26 and 68 characters.")
+        if not isinstance(address, str):
+            raise ValueError("'address' must be a valid address or .eth/.ton name (5-68 chars).")
+        addr_clean = address.strip()
+        is_web3 = addr_clean.lower().endswith((".eth", ".ton")) and 5 <= len(addr_clean) <= 68
+        if not is_web3 and not (26 <= len(addr_clean) <= 68):
+            raise ValueError("'address' must be a string between 26 and 68 characters (or a .eth/.ton name).")
         raw_network = args.get("network", "auto")
         if not isinstance(raw_network, str):
             raise ValueError(f"'network' must be one of {VALID_ADDRESS_NETWORKS}.")
         network = raw_network.strip().lower() or "auto"
         if network not in VALID_ADDRESS_NETWORKS:
             raise ValueError(f"'network' must be one of {VALID_ADDRESS_NETWORKS}.")
-        return backend.check_address(address.strip(), network), False
+        return backend.check_address(addr_clean, network), False
 
     if name == "check_addresses_batch":
         raw_addresses = args.get("addresses")
